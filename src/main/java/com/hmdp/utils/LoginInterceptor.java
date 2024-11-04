@@ -5,6 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.User;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -30,10 +31,11 @@ public class LoginInterceptor implements HandlerInterceptor {
      * @throws Exception
      */
 
-    private StringRedisTemplate stringRedisTemplate;
 
-    public LoginInterceptor(StringRedisTemplate stringRedisTemplate) {
-        this.stringRedisTemplate = stringRedisTemplate;
+    private RedisTemplate redisTemplate;
+
+    public LoginInterceptor(RedisTemplate redisTemplate) {
+        this.redisTemplate = redisTemplate;
     }
 
     @Override
@@ -49,7 +51,7 @@ public class LoginInterceptor implements HandlerInterceptor {
         }
 
         //2.基于token获取redis中的用户
-        Map<Object, Object> userMap = stringRedisTemplate.opsForHash()
+        Map<Object, Object> userMap = redisTemplate.opsForHash()
                 .entries(RedisConstants.LOGIN_USER_KEY + token);
 
         //3.判断用户是否存在
@@ -59,18 +61,18 @@ public class LoginInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        //4.将查询到的Hash数据转为UserDTO对象
+        //5.将查询到的Hash数据转为UserDTO对象
         UserDTO userDTO = BeanUtil.fillBeanWithMap(userMap, new UserDTO(), false);
 
 
-        //5.存储，保存用户信息到ThreadLocal
+        //6.存储，保存用户信息到ThreadLocal
         UserHolder.saveUser(userDTO);
 
-        //6.刷新token有效期
-        stringRedisTemplate.expire(RedisConstants.LOGIN_USER_KEY + token, RedisConstants.LOGIN_USER_TTL, TimeUnit.MINUTES);
+        //7.刷新token有效期
+        redisTemplate.expire(RedisConstants.LOGIN_USER_KEY + token, RedisConstants.LOGIN_USER_TTL, TimeUnit.MINUTES);
 
 
-        //7.放行
+        //8.放行
         return true;
     }
 }

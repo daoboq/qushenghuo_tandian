@@ -13,6 +13,7 @@ import com.hmdp.service.IUserService;
 import com.hmdp.utils.RedisConstants;
 import com.hmdp.utils.RegexUtils;
 import com.hmdp.utils.SystemConstants;
+import com.hmdp.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -103,8 +104,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             user = reateUserWithPhone(phone);
         }
 
-        //7.保存用户信息到redis中
-
 
         //7.1生成token作为登录令牌
         String token = UUID.randomUUID().toString();
@@ -117,6 +116,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         //7.3存储
         String tokenKey = RedisConstants.LOGIN_USER_KEY + token;
        redisTemplate.opsForHash().putAll(tokenKey, userMap);
+
 
         //7.4设置token有效期
         stringRedisTemplate.expire(tokenKey, RedisConstants.LOGIN_USER_TTL, TimeUnit.MINUTES);

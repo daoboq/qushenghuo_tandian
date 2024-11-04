@@ -51,7 +51,6 @@ public class UserController {
     @PostMapping("/login")
     public Result login(@RequestBody LoginFormDTO loginForm, HttpSession session){
         //实现登录功能
-
         String token = userService.login(loginForm, session);
         return Result.ok(token);
     }
@@ -66,6 +65,10 @@ public class UserController {
         return Result.fail("功能未完成");
     }
 
+    /**
+     * 登录校验
+     * @return
+     */
     @GetMapping("/me")
     public Result me(){
         // 获取当前登录的用户并返回
