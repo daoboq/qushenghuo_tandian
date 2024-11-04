@@ -39,21 +39,22 @@ public class ShopTypeServiceImpl extends ServiceImpl<ShopTypeMapper, ShopType> i
         //2.判断是否存在
         if (shopTypeListJson != null && !shopTypeListJson.isEmpty()) {
             //3.存在，直接返回
-            return Result.ok(shopTypeListJson);
+            List<ShopType> shopTypeList = JSONUtil.toList(shopTypeListJson, ShopType.class);
+            return Result.ok(shopTypeList);
         }
 
         //4.不存在，根据id查询数据库
-        List<ShopType> typeList =
+        List<ShopType> shopTypeList =
                 query().orderByAsc("sort").list();
-        if (typeList == null) {
+        if (shopTypeList == null) {
             //5.不存在，返回错误
             return Result.fail("店铺不存在");
         }
 
         //6.存在，写入redis
-        redisTemplate.opsForValue().set("cache:shop-type:", JSONUtil.toJsonStr(typeList));
+        redisTemplate.opsForValue().set("cache:shop-type:", JSONUtil.toJsonStr(shopTypeList));
         //7.返回
-        return Result.ok(typeList);
+        return Result.ok(shopTypeList);
 
     }
 }
