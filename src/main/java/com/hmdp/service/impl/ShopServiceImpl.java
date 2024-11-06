@@ -1,5 +1,6 @@
 package com.hmdp.service.impl;
 
+import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.hmdp.dto.Result;
@@ -35,38 +36,12 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
     @Override
     public Result queryById(Long id) {
 
-        String key = RedisConstants.CACHE_SHOP_KEY + id;
+        //缓存穿透
+        //Shop shop = queryWithPassThrough(id);
 
-        //1.从redis查询商铺缓存
-        String shopJson = (String) redisTemplate.opsForValue().get(key);
+        //互斥锁解决缓存击穿
+        Shop shop = queryWithMutex(id);
 
-        //2.判断是否存在
-        if (StrUtil.isNotBlank(shopJson)) {
-            //3.存在，直接返回
-            Shop shop = JSONUtil.toBean(shopJson, Shop.class);
-            return Result.ok(shop);
-        }
-
-        //判断命中的是否是空值
-        if (shopJson!= null)
-        {
-            //返回一个错误信息
-            return Result.fail("店铺信息不存在!");
-
-        }
-
-        //4.不存在，根据id查询数据库
-        Shop shop = getById(id);
-        if (shop == null) {
-            //将空值写入到redis中
-            redisTemplate.opsForValue().set(key, "", RedisConstants.CACHE_NULL_TTL, TimeUnit.MINUTES);
-            //5.不存在，返回错误
-            return Result.fail("店铺不存在");
-        }
-
-        //6.存在，写入redis
-        redisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(shop),RedisConstants.CACHE_SHOP_TTL, TimeUnit.MINUTES);
-        //7.返回
         return Result.ok(shop);
     }
 
@@ -77,12 +52,81 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         if (id == null) {
             return Result.fail("店铺id不能为空");
         }
-
         //1.更新数据库
         updateById(shop);
         //2.删除缓存
         redisTemplate.delete(RedisConstants.CACHE_SHOP_KEY + shop.getId());
 
         return Result.ok();
+    }
+
+    public Shop queryWithMutex(Long id) {
+        String key = RedisConstants.CACHE_SHOP_KEY + id;
+
+        //1.从redis查询商铺缓存
+        String shopJson = (String) redisTemplate.opsForValue().get(key);
+
+        //2.判断是否存在
+        if (StrUtil.isNotBlank(shopJson)) {
+            //3.存在，直接返回
+            Shop shop = JSONUtil.toBean(shopJson, Shop.class);
+            return shop;
+        }
+
+        //判断命中的是否是空值
+        if (shopJson != null) {
+            //返回一个错误信息
+            return null;
+
+        }
+
+        //实现缓存重建
+
+        //4.1获取互斥锁
+        String lockKey = "lock:shop" + id;
+        Shop shop = null;
+        try {
+            boolean islock = trylock(lockKey);
+
+            //4.2判断是否获取成功
+            if (!islock) {
+                //4.3失败，则休眠并重试
+                Thread.sleep(50);
+                return queryWithMutex(id);
+            }
+
+            //4.4成功，根据id查询数据库
+            shop = getById(id);
+            //模拟重建的延时
+            Thread.sleep(200);
+
+            if (shop == null) {
+                //将空值写入到redis中
+                redisTemplate.opsForValue().set(key, "", RedisConstants.CACHE_NULL_TTL, TimeUnit.MINUTES);
+                //5.不存在，返回错误
+                return null;
+            }
+
+            //6.存在，写入redis
+            redisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(shop), RedisConstants.CACHE_SHOP_TTL, TimeUnit.MINUTES);
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        } finally {
+            //释放锁
+            unlock(lockKey);
+        }
+
+        //7.返回
+        return shop;
+
+    }
+
+    private boolean trylock(String key) {
+        Boolean flag = redisTemplate.opsForValue().setIfAbsent(key, "1", RedisConstants.LOCK_SHOP_TTL, TimeUnit.SECONDS);
+        return BooleanUtil.isTrue(flag);
+    }
+
+    private void unlock(String key) {
+        redisTemplate.delete(key);
     }
 }
