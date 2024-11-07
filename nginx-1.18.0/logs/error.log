@@ -2914,3 +2914,6 @@
 2024/11/07 21:03:36 [error] 18616#16116: *35 CreateFile() "D:\java_code\hm-dianping\nginx-1.18.0/html/hmdp/js/axios.min.map" failed (2: The system cannot find the file specified), client: 127.0.0.1, server: localhost, request: "GET /js/axios.min.map HTTP/1.1", host: "localhost:8080"
 2024/11/07 21:03:37 [error] 18616#16116: *36 CreateFile() "D:\java_code\hm-dianping\nginx-1.18.0/html/hmdp/js/axios.min.map" failed (2: The system cannot find the file specified), client: 127.0.0.1, server: localhost, request: "GET /js/axios.min.map HTTP/1.1", host: "localhost:8080"
 2024/11/07 21:03:38 [error] 18616#16116: *35 CreateFile() "D:\java_code\hm-dianping\nginx-1.18.0/html/hmdp/js/axios.min.map" failed (2: The system cannot find the file specified), client: 127.0.0.1, server: localhost, request: "GET /js/axios.min.map HTTP/1.1", host: "localhost:8080"
+2024/11/07 23:14:35 [notice] 21088#10068: signal process started
+2024/11/07 23:16:03 [notice] 17516#20864: signal process started
+2024/11/07 23:16:04 [notice] 9068#12664: signal process started
