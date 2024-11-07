@@ -1,14 +1,22 @@
 package com.hmdp.service.impl;
 
+import com.hmdp.dto.Result;
+import com.hmdp.entity.SeckillVoucher;
 import com.hmdp.entity.VoucherOrder;
 import com.hmdp.mapper.VoucherOrderMapper;
+import com.hmdp.service.ISeckillVoucherService;
 import com.hmdp.service.IVoucherOrderService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.hmdp.utils.RedisIdWorker;
+import com.hmdp.utils.UserHolder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
 
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
  * @author 虎哥
@@ -17,4 +25,65 @@ import org.springframework.stereotype.Service;
 @Service
 public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, VoucherOrder> implements IVoucherOrderService {
 
+    @Autowired
+    private ISeckillVoucherService seckillVoucherService;
+
+    @Autowired
+    private RedisIdWorker redisIdWorker;
+
+
+    /**
+     * 订单下单
+     *
+     * @param voucherId
+     * @return
+     */
+    @Override
+    public Result seckillVoucher(Long voucherId) {
+        //1.查询优惠券
+        SeckillVoucher voucher = seckillVoucherService.getById(voucherId);
+
+        //2.判断秒杀是否开始
+        LocalDateTime now = LocalDateTime.now();
+
+        LocalDateTime beginTime = voucher.getBeginTime();
+        if (beginTime.isAfter(now)) {
+            //尚未开始
+            return Result.fail("秒杀尚未开始!");
+        }
+        //3.判断秒杀是否结束
+        LocalDateTime endTime = voucher.getEndTime();
+        if (endTime.isBefore(now)) {
+            return Result.fail("秒杀已经结束!");
+        }
+
+        //4.判断库存是否充足
+        if (voucher.getStock() < 1) {
+            return Result.fail("库存不足！");
+        }
+        //5.扣减库存
+        SeckillVoucher voucher1 = voucher.setStock(voucher.getStock() - 1);
+        boolean success = seckillVoucherService.updateById(voucher1);
+        if(!success){
+            //扣减失败
+            return Result.fail("库存不足！");
+        }
+
+        //6.创建订单
+        VoucherOrder voucherOrder = new VoucherOrder();
+        //订单id
+        Long orderId = redisIdWorker.nextId("order");
+        voucherOrder.setId(orderId);
+        //用户id
+        Long userId = UserHolder.getUser().getId();
+        voucherOrder.setUserId(userId);
+
+        //代金券id
+        voucherOrder.setVoucherId(voucherId);
+        save(voucherOrder);
+
+        //7.返回订单id
+
+        return Result.ok(orderId);
+    }
 }
