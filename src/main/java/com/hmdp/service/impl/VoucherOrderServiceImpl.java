@@ -74,6 +74,8 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
 
         //创建锁对象
         SimpleRedisLock simpleRedisLock = new SimpleRedisLock(redisTemplate, "order:" + userId);
+
+        //获取锁
         boolean isLock = simpleRedisLock.tryLock(1200L);
 
         //判断是否获取锁成功

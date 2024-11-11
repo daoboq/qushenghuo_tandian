@@ -2917,3 +2917,7 @@
 2024/11/07 23:14:35 [notice] 21088#10068: signal process started
 2024/11/07 23:16:03 [notice] 17516#20864: signal process started
 2024/11/07 23:16:04 [notice] 9068#12664: signal process started
+2024/11/11 09:14:52 [notice] 23772#20092: signal process started
+2024/11/11 09:14:52 [error] 23772#20092: OpenEvent("Global\ngx_reload_13664") failed (2: The system cannot find the file specified)
+2024/11/11 09:15:13 [notice] 22876#21388: signal process started
+2024/11/11 09:23:35 [notice] 12948#10552: signal process started
