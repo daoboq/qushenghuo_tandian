@@ -1,21 +1,29 @@
 package com.hmdp.service.impl;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.BooleanUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hmdp.dto.Result;
+import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Blog;
 import com.hmdp.entity.User;
 import com.hmdp.mapper.BlogMapper;
 import com.hmdp.service.IBlogService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.service.IUserService;
+import com.hmdp.utils.RedisConstants;
 import com.hmdp.utils.SystemConstants;
 import com.hmdp.utils.UserHolder;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -55,17 +63,21 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
 
         //3.查询blog是否被点赞
         isBlogLiked(blog);
-
         return Result.ok(blog);
     }
 
     private void isBlogLiked(Blog blog) {
         //1.获取登录用户
-        Long useId = UserHolder.getUser().getId();
+        UserDTO user = UserHolder.getUser();
+        if (user == null) {
+            //用户未登录，无需查询是否点赞
+            return;
+        }
+        Long userId = user.getId();
         //2.判断当前登录用户是否已经点赞
         String key = "blog:liked:" + blog.getId();
-        Boolean isMember = redisTemplate.opsForSet().isMember(key, useId.toString());
-        blog.setIsLike(BooleanUtil.isTrue(isMember));
+        Double score = redisTemplate.opsForZSet().score(key, userId.toString());
+        blog.setIsLike(score != null);
     }
 
     @Override
@@ -74,21 +86,21 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         Long useId = UserHolder.getUser().getId();
         //2.判断当前登录用户是否已经点赞
         String key = "blog:liked:" + id;
-        Boolean isMember = redisTemplate.opsForSet().isMember(key, useId.toString());
-        if (BooleanUtil.isFalse(isMember)) {
+        Double score = redisTemplate.opsForZSet().score(key, useId.toString());
+        if (score == null) {
             //3.如果未点赞，可以点赞
             //3.1数据库点赞数+1
             boolean isSuccess = update().setSql("liked = liked + 1").eq("id", id).update();
-            //3.2保存用户到Redis的set集合
+            //3.2保存用户到Redis的set集合 z add key score
             if (isSuccess) {
-                redisTemplate.opsForSet().add(key, useId.toString());
+                redisTemplate.opsForZSet().add(key, useId.toString(), System.currentTimeMillis());
             }
         } else {
             //4.如果已点赞，取消点赞
             //4.1数据库点赞数-1
             boolean isSuccess = update().setSql("liked = liked - 1").eq("id", id).update();
             //4.2把用户从Redis的集合移除
-            redisTemplate.opsForSet().remove(key, useId.toString());
+            redisTemplate.opsForZSet().remove(key, useId.toString());
         }
         return Result.ok();
     }
@@ -115,5 +127,25 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         });
 
         return Result.ok(records);
+    }
+
+    @Override
+    public Result queryBlogLikes(Long id) {
+        String key = RedisConstants.BLOG_LIKED_KEY + id;
+        //1.查询top5的点赞用户 z range key 0 4
+        Set<String> top5 = redisTemplate.opsForZSet().range(key, 0, 4);
+        if (top5 == null || top5.size() == 0) {
+            return Result.ok(Collections.emptyList());
+        }
+        //2.解析出其中的用户id
+        List<Long> ids = top5.stream().map(Long::valueOf).collect(Collectors.toList());
+        String idStr = StrUtil.join(",", ids);
+        //3.根据用户id查询用户
+        List<UserDTO> userDTOS = userService.query().in("id", ids)
+                .last("ORDER BY FIELD(id," + idStr + ")").list()
+                .stream()
+                .map(user -> BeanUtil.copyProperties(user, UserDTO.class))
+                .collect(Collectors.toList());
+        return Result.ok(userDTOS);
     }
 }
