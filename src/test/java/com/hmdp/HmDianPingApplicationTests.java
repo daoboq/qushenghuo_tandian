@@ -54,4 +54,21 @@ class HmDianPingApplicationTests {
             redisTemplate.opsForGeo().add(key, locations);
         }
     }
+
+    @Test
+    void testHyperLogLog() {
+        String[] values = new String[1000];
+        int j = 0;
+        for (int i = 0; i < 1000000; i++) {
+            j = i % 1000;
+            values[j] = "user_" + i;
+            if(j == 999){
+                //发送到redis
+                redisTemplate.opsForHyperLogLog().add("h12", values);
+            }
+        }
+        //统计数量
+        Long h12 = redisTemplate.opsForHyperLogLog().size("h12");
+        System.out.println(h12);
+    }
 }
