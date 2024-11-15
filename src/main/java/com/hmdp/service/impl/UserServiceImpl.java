@@ -23,6 +23,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.servlet.http.HttpSession;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -46,7 +48,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
     @Autowired
     private RedisTemplate redisTemplate;
-
 
 
     /**
@@ -115,13 +116,30 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
         //7.3存储
         String tokenKey = RedisConstants.LOGIN_USER_KEY + token;
-       redisTemplate.opsForHash().putAll(tokenKey, userMap);
+        redisTemplate.opsForHash().putAll(tokenKey, userMap);
 
 
         //7.4设置token有效期
         stringRedisTemplate.expire(tokenKey, RedisConstants.LOGIN_USER_TTL, TimeUnit.MINUTES);
 
         return token;
+    }
+
+    @Override
+    public Result sign() {
+        //1.获取当前登录用户
+        Long userId = UserHolder.getUser().getId();
+        //2.获取日期
+        LocalDate now = LocalDate.now();
+        //3.拼接key
+        String keySuffix = now.format(DateTimeFormatter.ofPattern("yyyyMM"));
+        String key = "sign:" + userId + keySuffix;
+        //4.获取今天是本月的第几天
+        int dayOfMonth = now.getDayOfMonth();
+
+        //5.写入Redis SETBIT key offset 1
+        redisTemplate.opsForValue().setBit(key, dayOfMonth - 1, true);
+        return Result.ok();
     }
 
     private User reateUserWithPhone(String phone) {
